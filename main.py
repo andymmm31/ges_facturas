@@ -32,17 +32,19 @@ class App(tk.Tk):
         self.notebook = ttk.Notebook(main_frame)
         self.notebook.pack(fill="both", expand=True)
 
-        # Pestaña 1: Registrar Factura (siempre visible)
+        # --- Refactorización: Instanciar todas las pestañas al inicio ---
         self.invoice_form_tab = InvoiceFormTab(self.notebook)
+        self.company_tab = CompanyManagementTab(self.notebook)
+        self.report_tab = ReportTab(self.notebook)
+
+        # Añadir solo la pestaña de facturas que es siempre visible
         self.notebook.add(self.invoice_form_tab, text='Registrar Factura')
 
-        # Pestaña 2: Empresas (placeholder inicial)
-        self.company_tab_placeholder = self._create_placeholder_tab("Empresas")
-        self.notebook.add(self.company_tab_placeholder, text='Empresas', state='disabled')
-
-        # Pestaña 3: Reportes (placeholder inicial)
-        self.report_tab_placeholder = self._create_placeholder_tab("Reportes")
-        self.notebook.add(self.report_tab_placeholder, text='Reportes', state='disabled')
+        # Configurar bindings/eventos de la aplicación una sola vez
+        self.bind("<<InvoiceSaved>>", self.report_tab.handle_invoice_saved)
+        self.bind("<<CompaniesUpdated>>", self.invoice_form_tab.handle_companies_updated)
+        self.bind("<<CompaniesUpdated>>", self.report_tab.handle_companies_updated, add='+')
+        # --- Fin de la Refactorización ---
 
         # Barra de estado
         self.status_bar = ttk.Frame(self)
@@ -51,15 +53,10 @@ class App(tk.Tk):
         self.login_status_label.pack(side="left", padx=10)
 
         self.change_password_button = ttk.Button(self.status_bar, text="Cambiar Contraseña", command=self._show_change_password_window)
-        # El botón de cambiar contraseña se mostrará/ocultará en _update_login_status
+        # El botón se mostrará/ocultará en _update_login_status
 
         self.login_button = ttk.Button(self.status_bar, text="Iniciar Sesión", command=self._show_login_screen)
         self.login_button.pack(side="right", padx=10)
-
-    def _create_placeholder_tab(self, tab_name):
-        frame = ttk.Frame(self.notebook)
-        ttk.Label(frame, text=f"Inicie sesión para acceder a '{tab_name}'").pack(pady=50)
-        return frame
 
     def _update_login_status(self):
         if self.logged_in:
@@ -98,36 +95,17 @@ class App(tk.Tk):
             messagebox.showwarning("No ha iniciado sesión", "Debe iniciar sesión para cambiar la contraseña.")
 
     def _enable_protected_tabs(self):
-        # Si las pestañas ya están creadas, simplemente las habilitamos
-        if hasattr(self, 'company_tab') and hasattr(self, 'report_tab'):
-            self.notebook.tab(1, state='normal')
-            self.notebook.tab(2, state='normal')
-        else:
-            # Si es la primera vez, eliminamos placeholders y creamos las pestañas
-            self.notebook.forget(2) # Reportes
-            self.notebook.forget(1) # Empresas
-
-            self.company_tab = CompanyManagementTab(self.notebook)
-            self.notebook.insert(1, self.company_tab, text='Empresas')
-
-            self.report_tab = ReportTab(self.notebook)
-            self.notebook.insert(2, self.report_tab, text='Reportes')
-
-            # Configurar bindings solo la primera vez que se crean
-            self.bind("<<InvoiceSaved>>", self.report_tab.handle_invoice_saved)
-            self.bind("<<CompaniesUpdated>>", self.invoice_form_tab.handle_companies_updated)
-            self.bind("<<CompaniesUpdated>>", self.report_tab.handle_companies_updated, add='+')
-
-        # Forzar el refresco seleccionando la primera pestaña
-        self.notebook.select(0)
+        """Añade las pestañas protegidas al notebook."""
+        self.notebook.insert(1, self.company_tab, text='Empresas')
+        self.notebook.insert(2, self.report_tab, text='Reportes')
+        self.notebook.select(0) # Opcional: asegurar que la primera pestaña esté activa
 
     def _disable_protected_tabs(self):
-        # Revertir a placeholders si las pestañas existen
-        # Esta lógica es compleja, una simplificación por ahora es solo deshabilitar
-        if hasattr(self, 'company_tab'):
-            self.notebook.tab(1, state='disabled')
-        if hasattr(self, 'report_tab'):
-            self.notebook.tab(2, state='disabled')
+        """Quita las pestañas protegidas del notebook."""
+        # Usamos .forget() que es más limpio que deshabilitar
+        # Iteramos para evitar errores si una pestaña no existe por alguna razón
+        for i in range(self.notebook.index('end') -1, 0, -1):
+             self.notebook.forget(i)
 
 if __name__ == '__main__':
     app = App()
