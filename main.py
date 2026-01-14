@@ -104,8 +104,9 @@ class App(tk.Tk):
             self.notebook.tab(2, state='normal')
         else:
             # Si es la primera vez, eliminamos placeholders y creamos las pestañas
-            self.notebook.forget(2) # Reportes
-            self.notebook.forget(1) # Empresas
+            # Corregido: Se elimina en orden inverso para evitar problemas de índice.
+            self.notebook.forget(self.notebook.tabs()[-1]) # Elimina la última pestaña (Reportes)
+            self.notebook.forget(self.notebook.tabs()[-1]) # Elimina la nueva última pestaña (Empresas)
 
             self.company_tab = CompanyManagementTab(self.notebook)
             self.notebook.insert(1, self.company_tab, text='Empresas')
